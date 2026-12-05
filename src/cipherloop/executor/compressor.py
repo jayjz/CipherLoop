@@ -92,9 +92,8 @@ def compressor_node(state: AuditState, config: RunnableConfig | None = None) -> 
                 )
             new_findings.append(finding)
                 
-        elif isinstance(msg, AIMessage) and getattr(msg, "tool_calls", None):
-            if recorder:
-                recorder.record_message(msg, role="assistant")
+        elif isinstance(msg, AIMessage) and getattr(msg, "tool_calls", None) and recorder:
+            recorder.record_message(msg, role="assistant")
                 
     all_findings = [*state.get("compressed_findings", []), *new_findings]
     return {
