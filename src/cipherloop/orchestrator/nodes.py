@@ -71,9 +71,9 @@ over shell syntax. Output ONLY the next tactical instruction.""")
     }
 
 def synthesizer_node(state: AuditState) -> dict:
+    """Render the final report in-process without sending audit evidence to a model."""
     verified = [f for f in state.get("verified_findings", []) if f.get("status") == "VERIFIED"]
-    target_dir = state.get("target_directory", "Unknown Target")
-    
+
     terminal_error = state.get("terminal_error")
     if terminal_error:
         report = (
@@ -93,19 +93,18 @@ def synthesizer_node(state: AuditState) -> dict:
         }
     
     verified_data = json.dumps(verified, indent=2)
-    system_prompt = SystemMessage(content="""You are a senior security researcher writing a verified bug bounty report.
-Synthesize ONLY the provided verified findings into a clean Markdown report.
-You must reject any hypothesis not present in the verified findings list.
-Include:
-1. Executive Summary
-2. Verified Vulnerabilities (with file paths, exact lines, and code evidence)
-3. Remediation Guidance""")
-
-    human_prompt = HumanMessage(content=f"Target: {target_dir}\nVerified Findings:\n{verified_data}")
-    cloud_llm_synth = get_cloud_llm(temperature=0.2)
-    response = cloud_llm_synth.invoke([system_prompt, human_prompt])
-    
+    # Keep repository-controlled strings in a Markdown code block. Never
+    # interpolate them into instructions, a link, or a remote model prompt.
+    evidence_block = "\n".join(f"    {line}" for line in verified_data.splitlines())
+    report = (
+        f"## Executive Summary\n{len(verified)} finding(s) met the local evidence threshold. "
+        "These are observations, not independent exploitability determinations.\n\n"
+        "## Verified Findings\n\n"
+        f"{evidence_block}\n\n"
+        "## Review Next Steps\n"
+        "Confirm the evidence and applicable trust boundary before prioritizing remediation."
+    )
     return {
-        "messages": [AIMessage(content="--- FINAL REPORT ---\n" + response.content)],
-        "current_plan": "AUDIT_COMPLETE"
+        "messages": [AIMessage(content="--- FINAL REPORT ---\n" + report)],
+        "current_plan": "AUDIT_COMPLETE",
     }

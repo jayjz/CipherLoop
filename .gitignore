@@ -108,6 +108,7 @@ venv.bak/
 
 # Testing, Linting & Type Checking
 .pytest_cache/
+.pytest-checkpoint/
 .coverage
 .coverage.*
 htmlcov/

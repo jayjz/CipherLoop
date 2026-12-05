@@ -37,13 +37,13 @@ graph TD
 
     subgraph Cloud Orchestrator
         P[Planner Node<br>Configured Cloud LLM]:::cloud
-        S[Synthesizer Node<br>Final Report]:::cloud
     end
 
     subgraph Local Edge Executor
         LM[Local Model<br>Configured Ollama Model]:::local
         C[Context Compressor<br>Deterministic Parser]:::local
         V[AST Evidence Validator]:::local
+        S[Local Renderer<br>Final Report]:::local
         WAL[(Trajectory Ledger<br>JSONL WAL)]:::memory
     end
 
@@ -70,11 +70,15 @@ Modern LLM agents excel at logical reasoning but fail catastrophically during ex
 
 CipherLoop introduces a strict **Memory Hypervisor** and **Write-Ahead Log (WAL)** to decouple reasoning from tool execution:
 
-1. **The Cloud Orchestrator (Strategic):** A configured Anthropic, OpenAI, or xAI model handles high-level planning, vulnerability triage, and report synthesis. It receives compressed findings rather than raw tool output.
+1. **The Cloud Orchestrator (Strategic):** A configured cloud model handles strategic planning. It receives the operator objective and a limited finding summary, not raw tool output. The final report is rendered in-process and does not call a model.
 2. **The Tactical Executor (Local):** A configured Ollama model runs high-volume micro-loops over `ripgrep`, `tree`, and `semgrep`. The active message state is swept after compression to keep tactical context bounded.
 3. **The Air-Gapped Sandbox:** Tactical tools execute in a Docker container with `network_mode: none` and a read-only target mount. This reduces attack surface; before reuse, CipherLoop verifies the container's resolved target-mount identity and replaces stale bindings to prevent cross-contamination.
 4. **The AST Evidence Validator:** `validator_node` uses Python's `ast.NodeVisitor` for intra-procedural taint tracking. An upstream `VERIFIED` finding retains the accepted source, path, sink, and analyzed text. This heuristic is not an independent proof of exploitability.
 5. **The Context Compressor & WAL:** Raw `stdout` is retained in the append-only JSONL trajectory ledger, while active graph memory is deterministically summarized and swept with LangGraph's `RemoveMessage` reducer.
+
+**Confidentiality boundary:** Local report rendering is not an end-to-end offline audit.
+The cloud planning step still exists, and the tactical Ollama URL is operator-configured.
+Do not put confidential details in the planner objective or enable external tracing for sensitive targets.
 
 ---
 
